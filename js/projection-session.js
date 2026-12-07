@@ -16,21 +16,48 @@
     if (!projectId) {
       return null;
     }
-    const raw = localStorage.getItem(getSessionKey(projectId));
-    if (!raw) {
-      return null;
-    }
+    return readValue(getSessionKey(projectId));
+  }
+
+  function readValue(key) {
     try {
-      return JSON.parse(raw);
+      return JSON.parse(localStorage.getItem(key));
     } catch (error) {
       return null;
     }
+  }
+
+  function getConnectionKey(projectId) {
+    return `${getSessionKey(projectId)}.connection`;
+  }
+
+  function renewConnection(projectId, owner) {
+    // Background tabs can be throttled. Normal departures clear this lease immediately.
+    localStorage.setItem(getConnectionKey(projectId), JSON.stringify({
+      owner,
+      expiresAt: Date.now() + 90_000
+    }));
+  }
+
+  function disconnect(projectId, owner) {
+    const key = getConnectionKey(projectId);
+    if (readValue(key)?.owner === owner) {
+      localStorage.removeItem(key);
+    }
+  }
+
+  function isConnected(projectId) {
+    return Boolean(projectId && readValue(getConnectionKey(projectId))?.expiresAt > Date.now());
   }
 
   window.ProjektikProjectionSession = {
     SESSION_PREFIX,
     getSessionKey,
     writeSnapshot,
-    readSnapshot
+    readSnapshot,
+    getConnectionKey,
+    renewConnection,
+    disconnect,
+    isConnected
   };
 }());

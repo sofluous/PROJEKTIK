@@ -451,7 +451,6 @@
       presetChip.textContent = snapshot.projectionView?.presetLabel || "Live Output";
       pinChip.textContent = snapshot.projectionView?.pinnedLabel || "Full Project";
       outputChip.textContent = `${snapshot.output.width} x ${snapshot.output.height}`;
-      statusText.textContent = snapshot.updatedAt ? `Linked ${new Date(snapshot.updatedAt).toLocaleTimeString()}` : "Linked";
       app.classList.toggle("is-hud-hidden", Boolean(snapshot.projectionView?.hudHidden));
       hudToggleBtn.textContent = app.classList.contains("is-hud-hidden") ? "Show HUD" : "Hide HUD";
       flagsChip.textContent = [
@@ -477,6 +476,13 @@
         return;
       }
       const snapshot = projectionSession?.readSnapshot(projectId);
+      const connected = snapshot && projectionSession.isConnected(projectId);
+      const status = connected
+        ? "Linked"
+        : snapshot ? "Disconnected. Reopen projection from the editor." : "No console connected";
+      if (statusText.textContent !== status) {
+        statusText.textContent = status;
+      }
       const signature = snapshot ? JSON.stringify(snapshot) : "";
       if (!force && signature === lastSnapshotSignature) {
         return;
@@ -520,10 +526,9 @@
     });
 
     global.addEventListener("storage", (event) => {
-      if (event.key !== projectionSession?.getSessionKey(projectId)) {
-        return;
+      if (event.key === projectionSession?.getSessionKey(projectId) || event.key === projectionSession?.getConnectionKey(projectId)) {
+        loadSnapshot();
       }
-      loadSnapshot(true);
     });
 
     global.addEventListener("resize", () => loadSnapshot(true));

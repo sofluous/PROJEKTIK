@@ -201,11 +201,22 @@
       throw new Error("Project envelope requires a project id.");
     }
     const summary = summarizeEnvelope(nextEnvelope);
-    localStorage.setItem(getProjectKey(summary.id), JSON.stringify(nextEnvelope));
-
+    const projectKey = getProjectKey(summary.id);
+    const previousProject = localStorage.getItem(projectKey);
     const index = getIndex().filter((item) => item.id !== summary.id);
     index.push(summary);
-    setIndex(index);
+    localStorage.setItem(projectKey, JSON.stringify(nextEnvelope));
+    try {
+      setIndex(index);
+    } catch (error) {
+      // Restore the previous project if the dashboard index could not be committed.
+      if (previousProject === null) {
+        localStorage.removeItem(projectKey);
+      } else {
+        localStorage.setItem(projectKey, previousProject);
+      }
+      throw error;
+    }
     return summary;
   }
 
@@ -240,7 +251,29 @@
   }
 
   function importProjectEnvelope(envelope) {
-    if (!envelope || typeof envelope !== "object") {
+    const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+    if (!isRecord(envelope) || !isRecord(envelope.project)) {
+      throw new Error("Invalid project payload.");
+    }
+    for (const version of [envelope.schemaVersion, envelope.project.schemaVersion]) {
+      if (version !== undefined && version !== CURRENT_SCHEMA_VERSION && version !== String(CURRENT_SCHEMA_VERSION)) {
+        throw new Error("Unsupported project schema version.");
+      }
+    }
+    for (const key of ["assets", "layers", "surfaces"]) {
+      if (envelope[key] !== undefined && (!Array.isArray(envelope[key]) || !envelope[key].every(isRecord))) {
+        throw new Error("Invalid project payload.");
+      }
+    }
+    for (const [record, keys] of [
+      [envelope, ["ui", "projectionView", "calibration", "calibrationTemplate", "calibrationReference", "output"]],
+      [envelope.project, ["settings"]]
+    ]) {
+      if (keys.some((key) => record[key] !== undefined && !isRecord(record[key]))) {
+        throw new Error("Invalid project payload.");
+      }
+    }
+    if (envelope.project.name !== undefined && typeof envelope.project.name !== "string") {
       throw new Error("Invalid project payload.");
     }
     const normalized = normalizeProjectEnvelope(envelope, { imported: true });

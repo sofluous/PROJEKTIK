@@ -68,7 +68,13 @@
       if (error instanceof SyntaxError) {
         return "Project import failed: the selected file is not valid JSON.";
       }
-      if (String(error?.message || "").includes("Invalid project payload")) {
+      if (error?.message === "Unsupported project schema version.") {
+        return "Project import failed: this file uses an unsupported PROJEKTIK format version.";
+      }
+      if (error?.name === "QuotaExceededError" || error?.name === "SecurityError") {
+        return "Project import failed: browser storage is unavailable or full.";
+      }
+      if (error?.message === "Invalid project payload.") {
         return "Project import failed: the selected JSON is not a recognized PROJEKTIK project.";
       }
       return "Project import failed. Please check the JSON file and try again.";
